@@ -1,3 +1,36 @@
+"""
+build_positioning_v2.py — Futures Positioning builder, CALIBRATED v2.
+
+WINNING FORMULA (calibrated 10 Dec 2026 against RRT's own 104-week rank series,
+~/workspace/user/files/admin_ajax.txt, asOf 01 Dec 2026, 32 markets):
+  Empirical Percentile (mid-rank, kind='mean') of RAW NET (Managed Money /
+  Leveraged Funds long - short, futures-only) over ALL available history,
+  expanding window from each market's first CFTC week.
+  Full-series fit: MAE 1.82 pts, 2222/3328 within +/-1.5; latest rank: MAE 0.72,
+  29/32 within +/-1.5. (Percentile-kind weak/strict tie within 0.02 MAE.)
+  Prior v1 best (10y window, 2016-2026): MAE 6.08 — the 6-point error was the
+  truncated window: the 2006-2011 history (incl. financial-crisis extremes)
+  anchors the percentile. 15y window already degrades to MAE 3.97.
+  Min-Max, Net/OI, combined (futures+options), legacy Non-commercial and the
+  shipped-104w fixed window were all tested and are all worse (see
+  ~/workspace/rrt-tools/calibration_v2_results.json).
+  Residual: concentrated in Nasdaq (MAE 10.2) and Ether (6.4) — no candidate
+  formula fixes them; likely a vendor/data difference for those two markets,
+  not a formula difference. Russell (4.6) has a 2009-2017 gap in the CFTC
+  series (contract delisted/relisted); Dow 3.6. All other 28 markets <= 2.7.
+
+HISTORY: Disaggregated + TFF start 13 Jun 2006. Per-year files only exist
+2010+; 2006-2009 comes from the combined hist files
+fut_disagg_txt_hist_2006_2016.zip / fin_fut_txt_2006_2016.zip.
+Per-market actual coverage: most markets 2006-06-13..2026-12-01 (1069 weeks);
+Russell 2000 only 605 weeks (gap 2008-2017); Bitcoin from 2018-04-10 (452w);
+Ether from 2021-04-06 (296w). All 32 markets have all 104 weeks of the
+2024-12-10..2026-12-01 RRT window.
+
+Cache: ~/workspace/rrt-tools/cftc_cache_v2/ (shared with the calibration run).
+Output: ~/workspace/rrt-tools/positioning_data_v2.json
+Does NOT touch ~/workspace/rrt-tools/repo/ and pushes nothing to GitHub.
+"""
 import argparse
 import io
 import json
@@ -9,12 +42,15 @@ import numpy as np
 import pandas as pd
 
 # ==========================================
-# CONFIGURATION
+# CONFIGURATION — calibrated winner, do not change without re-calibrating
 # ==========================================
-CACHE_DIR = "cftc_cache"
-OUTPUT_JSON = "positioning_data.json"
+BASE_DIR = os.path.expanduser("~/workspace/rrt-tools")
+CACHE_DIR = os.path.join(BASE_DIR, "cftc_cache_v2")
+OUTPUT_JSON = os.path.join(BASE_DIR, "positioning_data_v2.json")
 CHART_WEEKS = 104      # Show last 2 years (104 weeks) on chart
 FORWARD_WEEKS = 12     # 12-week historical forward lookahead
+HIST_START_YEAR = 2006  # CFTC Disaggregated/TFF history starts 13 Jun 2006
+METHOD, BASIS, LOOKBACK = "pct", "net", None  # EmpPct | Raw Net | All-Time
 
 # Exact 32 markets matching RRT order & IDs
 MARKETS_CONFIG = [
@@ -107,6 +143,31 @@ def find_col(df, candidates):
     raise KeyError(f"Could not find {candidates} in {list(df.columns)[:12]}")
 
 
+def fetch_cftc_hist(report_type, force_refresh=False):
+    """Combined 2006-2016 history file (per-year files only exist 2010+)."""
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    cache_file = os.path.join(CACHE_DIR, f"{report_type}_hist_2006_2016.csv")
+    if os.path.exists(cache_file) and os.path.getsize(cache_file) > 10000 and not force_refresh:
+        return pd.read_csv(cache_file, low_memory=False)
+    if report_type == "disagg":
+        url = "https://www.cftc.gov/files/dea/history/fut_disagg_txt_hist_2006_2016.zip"
+    else:
+        url = "https://www.cftc.gov/files/dea/history/fin_fut_txt_2006_2016.zip"
+    print(f"Downloading {url} ...")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            zbytes = resp.read()
+        with zipfile.ZipFile(io.BytesIO(zbytes)) as zf:
+            raw_text = zf.read(zf.namelist()[0]).decode("utf-8", errors="replace")
+        df = pd.read_csv(io.StringIO(raw_text), low_memory=False)
+        df.to_csv(cache_file, index=False)
+        return df
+    except Exception as e:
+        print(f"Warning: hist ({report_type}) skipped: {e}")
+        return pd.read_csv(cache_file, low_memory=False) if os.path.exists(cache_file) else pd.DataFrame()
+
+
 def fetch_cftc_year(report_type, year, force_refresh=False):
     os.makedirs(CACHE_DIR, exist_ok=True)
     current_year = datetime.utcnow().year
@@ -137,7 +198,12 @@ def fetch_cftc_year(report_type, year, force_refresh=False):
 
 def load_report_history(report_type, start_year, end_year, force_refresh=False):
     frames = []
-    for y in range(start_year, end_year + 1):
+    # 2006-2009 only exists in the combined hist file; it also overlaps the
+    # annual files 2010-2016 (dedup below keeps the annual rows).
+    df_hist = fetch_cftc_hist(report_type, force_refresh=force_refresh)
+    if not df_hist.empty:
+        frames.append(df_hist)
+    for y in range(max(start_year, 2010), end_year + 1):
         df = fetch_cftc_year(report_type, y, force_refresh=force_refresh)
         if not df.empty:
             frames.append(df)
@@ -390,20 +456,18 @@ def find_best_formula(disagg_df, tff_df, ref_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build Futures Positioning JSON from official CFTC data")
+    parser = argparse.ArgumentParser(description="Build Futures Positioning JSON from official CFTC data (calibrated v2)")
     parser.add_argument("--refresh", action="store_true", help="Force re-download current year CFTC file")
-    parser.add_argument("--calibrate", type=str, default="", help="Path to admin_ajax.txt to auto-calibrate formula")
     args = parser.parse_args()
 
     cur_year = datetime.utcnow().year
-    start_year = cur_year - 10  # 10 years of history for accurate percentiles & 12w stats
+    start_year = HIST_START_YEAR  # 2006: full CFTC history (calibration winner)
 
     disagg_df = load_report_history("disagg", start_year, cur_year, force_refresh=args.refresh)
     tff_df = load_report_history("tff", start_year, cur_year, force_refresh=args.refresh)
 
-    method, basis, lookback, cal_date = "pct", "net", None, None
-    if args.calibrate and os.path.exists(args.calibrate):
-        method, basis, lookback, cal_date = find_best_formula(disagg_df, tff_df, args.calibrate)
+    # Calibrated winner (10 Dec 2026): EmpPct | Raw Net | All-Time. See header.
+    method, basis, lookback = METHOD, BASIS, LOOKBACK
 
     tabs_out, order_out, latest_dates = [], [], []
     for tab_cfg in MARKETS_CONFIG:
