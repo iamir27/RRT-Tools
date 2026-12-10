@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Futures Positioning — Institutional COT Data</title>
+  <meta name="description" content="Weekly institutional futures positioning computed from official CFTC Commitments of Traders reports. Positioning rank, open interest, longs vs shorts, and 104 weeks of history for 32 markets." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <style>
+    :root {
+      --bg: #F4F7F5; --card: #FFFFFF; --border: #D9E4DF; --border-strong: #B9CFC6;
+      --text: #14302C; --muted: #56706B; --muted-2: #7A938C;
+      --accent: #14302C; --accent-fg: #FFFFFF;
+      --gold: #C98A1B; --green: #1E7A55; --red: #B4432F;
+      --capit: #4F8CF7; --under: #22B5A8; --neutral: #34C47C; --over: #E3B341; --crowd: #F26B6B;
+      --oi-high: #E0A030; --oi-build: #2BB6A8; --oi-low: #5A6B85; --oi-normal: #3D8BCD;
+      --shadow: 0 1px 2px rgba(20, 48, 44, 0.06), 0 8px 24px rgba(20, 48, 44, 0.07);
+      --focus: #1E6B63;
+      --sel-bg: #14302C; --sel-fg: #F4F7F5;
+    }
+    body.dark {
+      --bg: #0E1C19; --card: #142723; --border: #28423C; --border-strong: #3A5A51;
+      --text: #E8EFEC; --muted: #9EB5AE; --muted-2: #7E9A92;
+      --accent: #4DB5AB; --accent-fg: #0E1C19;
+      --gold: #D9A441; --green: #5BC49A; --red: #F08070;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+      --focus: #7ED3C6;
+      --sel-bg: #4DB5AB; --sel-fg: #0E1C19;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; padding: 20px 20px 40px; background: var(--bg); color: var(--text);
+      font-family: 'IBM Plex Sans', system-ui, sans-serif; line-height: 1.45;
+    }
+    ::selection { background: var(--sel-bg); color: var(--sel-fg); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .mono, .num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    /* Header */
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+    .hdr-brand { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+    .hdr-brand span { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; margin-top: 4px; }
+    .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .upd { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); background: var(--card); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; }
+    .theme-btn { cursor: pointer; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 12px; font-family: inherit; }
+    .theme-btn:hover { border-color: var(--border-strong); }
+
+    /* Honesty note — our values are computed, not RRT's */
+    .note {
+      background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--gold);
+      border-radius: 10px; padding: 12px 16px; margin: 10px 0 18px; font-size: 13px; color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .note strong { color: var(--text); }
+    .note .mono { color: var(--text); }
+
+    /* Zone legend */
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    /* Tabs */
+    .nav-main, .nav-sub { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab {
+      cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; font-family: inherit;
+    }
+    .tab:hover { border-color: var(--border-strong); }
+    .tab.act { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .nav-sub-wrap, .group { display: none; }
+    .nav-sub-wrap.act, .group.act { display: block; }
+    .group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+
+    /* Market card */
+    .pnl { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); }
+    .pnl-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .pnl-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .pnl-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pnl-netlbl { font-size: 11px; color: var(--muted); text-align: right; }
+    .pnl-net { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+    .pnl-chg { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+    .up { color: var(--green); } .dn { color: var(--red); } .nt { color: var(--muted); }
+
+    .oi-wrap { margin-bottom: 14px; }
+    .oi-label { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .oi-track { position: relative; height: 8px; background: rgba(138, 161, 155, 0.2); border-radius: 99px; overflow: hidden; }
+    .oi-fill { height: 100%; border-radius: 99px; }
+    .oi-readout { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 11px; margin-top: 4px; color: var(--muted); }
+
+    .rng { margin-bottom: 14px; }
+    .rng-ttl { font-size: 12px; color: var(--muted); }
+    .rng-area { position: relative; padding-top: 26px; }
+    .rng-pill {
+      position: absolute; top: 0; transform: translateX(-50%); color: #fff;
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap;
+      max-width: 96%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rng-bar { position: relative; display: flex; height: 10px; border-radius: 99px; overflow: hidden; }
+    .rng-seg { height: 100%; opacity: 0.35; }
+    .rng-seg.on { opacity: 1; }
+    .rng-tick { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2; background: var(--gold); }
+    .rng-now { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--text); z-index: 3; }
+    .rng-scale { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+    .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+    .card { background: rgba(138, 161, 155, 0.08); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .card-lbl { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .card-val { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ls-row { display: flex; justify-content: space-between; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .chart-wrap { position: relative; height: 220px; width: 100%; }
+    .chart-hint { font-size: 10px; color: var(--muted); text-align: center; margin-top: 6px; }
+    .zoom-reset { display: block; margin: 6px auto 0; cursor: pointer; background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; font-family: inherit; }
+    .zoom-reset:hover { border-color: var(--border-strong); color: var(--text); }
+    .ft { font-size: 12px; color: var(--muted); margin-top: 20px; text-align: center; line-height: 1.6; }
+    .ft .mono { color: var(--muted); }
+
+    .status { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+    .status.err { color: var(--red); }
+
+    @media (max-width: 480px) {
+      body { padding: 14px 12px 32px; }
+      .hdr-brand { font-size: 21px; }
+      .group-grid { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: 1fr 1fr; }
+      .pnl { padding: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="status" role="status">Loading positioning data…</div>
+  </div>
+
+  <script>
+    'use strict';
+    // Zone colours are RRT's own palette, read from their positioning JS.
+    var SEG_COLORS = {
+      capitulation: '#4F8CF7', underweight: '#22B5A8', neutral: '#34C47C',
+      overweight: '#E3B341', crowded: '#F26B6B'
+    };
+    var OI_COLORS = { high: '#E0A030', building: '#2BB6A8', low: '#5A6B85', normal: '#3D8BCD' };
+    var ZONE_LABELS = {
+      capitulation: 'Capitulation', underweight: 'Underweight', neutral: 'Neutral',
+      overweight: 'Overweight', crowded: 'Crowded'
+    };
+    var charts = new Map();   // market id -> Chart instance
+    var marketById = new Map();
+    var data = null;
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function isDark() { return document.body.classList.contains('dark'); }
+
+    function renderChart(canvas, chartData) {
+      if (charts.has(canvas)) { charts.get(canvas).destroy(); charts.delete(canvas); }
+      var labels = chartData.dates;
+      var p = labels.length;
+      var dark = isDark();
+      var netColor = dark ? '#E8EFEC' : '#14302C';
+      var gridColor = dark ? 'rgba(232,239,236,0.08)' : 'rgba(20,48,44,0.08)';
+      var tickColor = dark ? '#A3B9B2' : '#56706B';
+      var oiColor = dark ? 'rgba(158,181,174,0.55)' : 'rgba(90,107,133,0.55)';
+
+      var ch = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Net Position', data: chartData.net, borderColor: netColor, borderWidth: 2.2, borderDash: [4, 3], pointRadius: 1.5, tension: 0.1 },
+            { label: 'Crowded (90)', data: Array(p).fill(chartData.levels.crowded), borderColor: '#F26B6B', borderWidth: 1.3, borderDash: [6, 4], pointRadius: 0 },
+            { label: 'Average', data: Array(p).fill(chartData.levels.average), borderColor: '#C98A1B', borderWidth: 1.6, borderDash: [4, 6], pointRadius: 0 },
+            { label: 'Capitulation (10)', data: Array(p).fill(chartData.levels.capitulation), borderColor: '#4F8CF7', borderWidth: 1.3, borderDash: [8, 4], pointRadius: 0 },
+            { label: 'Flat (Net=0)', data: Array(p).fill(chartData.levels.flat), borderColor: 'rgba(138,161,155,0.45)', borderWidth: 1, borderDash: [3, 6], pointRadius: 0 },
+            { label: 'Open Interest %', data: chartData.oi, borderColor: oiColor, borderWidth: 1, pointRadius: 0, tension: 0.1 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            zoom: {
+              zoom: { wheel: { enabled: true, modifierKey: ['ctrl', 'meta'], speed: 0.08 }, pinch: { enabled: true }, mode: 'x' },
+              pan: { enabled: true, mode: 'x' }
+            },
+            legend: { labels: { color: tickColor, font: { size: 10 }, boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                title: function (items) { return items.length ? labels[items[0].dataIndex] : ''; },
+                label: function (ctx) { return ' ' + ctx.dataset.label + ': ' + ctx.parsed.y; }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: tickColor, font: { size: 9 }, maxTicksLimit: 7, callback: function (v, i) { return labels[i] ? labels[i].slice(0, 7) : ''; } }, grid: { color: gridColor } },
+            y: { min: 0, max: 100, ticks: { color: tickColor, font: { size: 9 }, callback: function (v) { return v + '%'; } }, grid: { color: gridColor } }
+          }
+        }
+      });
+      canvas.addEventListener('dblclick', function () { ch.resetZoom(); });
+      charts.set(canvas, ch);
+    }
+
+    // Charts inside hidden tabs measure 0px, so draw only when the group is visible.
+    function drawVisibleCharts() {
+      document.querySelectorAll('.group.act .chart-wrap canvas').forEach(function (canvas) {
+        // Guard: the group must also be inside the active main-tab wrap,
+        // otherwise Chart.js would measure a hidden (0px) container.
+        if (!canvas.closest('.nav-sub-wrap.act')) return;
+        var id = canvas.id.replace('c-', '');
+        var m = marketById.get(id);
+        if (m && !charts.has(canvas)) renderChart(canvas, m.chart);
+      });
+    }
+    function redrawAllCharts() {
+      charts.forEach(function (ch) { ch.destroy(); });
+      charts.clear();
+      drawVisibleCharts();
+    }
+
+    function buildMarketCard(m) {
+      var segs = [
+        { k: 'capitulation', w: 10 }, { k: 'underweight', w: 15 }, { k: 'neutral', w: 50 },
+        { k: 'overweight', w: 15 }, { k: 'crowded', w: 10 }
+      ].map(function (s) {
+        return '<div class="rng-seg' + (s.k === m.range.zone ? ' on' : '') + '" style="width:' + s.w + '%;background:' + SEG_COLORS[s.k] + '"></div>';
+      }).join('');
+
+      var lsHtml = m.longsShorts.map(function (r) {
+        var arrow = r.dir === 'up' ? '<span class="up">▲</span>' : (r.dir === 'down' ? '<span class="dn">▼</span>' : '→');
+        return '<div class="ls-row"><span>' + esc(r.name) + '</span><span>' + esc(r.share) + '</span><span>' + arrow + ' ' + esc(r.change) + '</span></div>';
+      }).join('');
+
+      var rdir = m.rank.dir || (m.rank.up ? 'up' : 'down');
+      var rcls = rdir === 'up' ? 'up' : (rdir === 'down' ? 'dn' : 'nt');
+      return '' +
+        '<article class="pnl" data-id="' + esc(m.id) + '">' +
+          '<div class="pnl-hdr">' +
+            '<div><div class="pnl-title">' + esc(m.name) + '</div><div class="pnl-sub">' + esc(m.sub) + '</div></div>' +
+            '<div><div class="pnl-netlbl">Positioning Rank</div>' +
+            '<div class="pnl-net">' + esc(m.rank.text) + '</div>' +
+            '<div class="pnl-chg ' + rcls + '">' + esc(m.rank.change) + '</div></div>' +
+          '</div>' +
+          '<div class="oi-wrap">' +
+            '<div class="oi-label">Open Interest</div>' +
+            '<div class="oi-track"><div class="oi-fill" style="width:' + m.oi.pct + '%;background:' + (OI_COLORS[m.oi.level] || OI_COLORS.normal) + '"></div></div>' +
+            '<div class="oi-readout"><span>' + esc(m.oi.text) + '</span><span>' + esc(m.oi.change) + '</span></div>' +
+          '</div>' +
+          '<div class="rng">' +
+            '<div class="rng-ttl">Positioning Range</div>' +
+            '<div class="rng-area">' +
+              '<div class="rng-pill" style="left:' + Math.min(94, Math.max(6, m.range.pillLeft)) + '%;background:' + SEG_COLORS[m.range.zone] + '">' + esc(m.range.pill) + '</div>' +
+              '<div class="rng-bar">' + segs +
+                '<div class="rng-tick" style="left:' + m.range.avg + '%;"></div>' +
+                '<div class="rng-now" style="left:' + m.range.now + '%"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="rng-scale"><span>0</span><span>10</span><span>25</span><span>75</span><span>90</span><span>100</span></div>' +
+          '</div>' +
+          '<div class="cards">' +
+            '<div class="card"><div class="card-lbl">Longs vs Shorts</div>' + lsHtml + '</div>' +
+            '<div class="card"><div class="card-lbl">Avg Position Change (12w)</div><div class="card-val">' + esc(m.avgChange12w) + '</div></div>' +
+            '<div class="card"><div class="card-lbl">Positions Higher (12w)</div><div class="card-val">' + esc(m.positionsHigher12w) + '</div></div>' +
+            '<div class="card"><div class="card-lbl">Crowd Level</div><div class="card-val">' + esc(m.crowdLevel) + '</div></div>' +
+          '</div>' +
+          '<div class="chart-wrap"><canvas id="c-' + esc(m.id) + '" aria-label="Positioning history chart for ' + esc(m.name) + '"></canvas></div>' +
+          '<button type="button" class="zoom-reset" data-reset-for="c-' + esc(m.id) + '">Reset zoom</button>' +
+          '<div class="chart-hint">Ctrl / Cmd + scroll = zoom &middot; Drag = pan &middot; Double-click = reset</div>' +
+        '</article>';
+    }
+
+    function render() {
+      var mainTabs = '', subWraps = '';
+      data.tabs.forEach(function (t, ti) {
+        mainTabs += '<button type="button" class="tab' + (ti === 0 ? ' act' : '') + '" data-ti="' + ti + '" role="tab" aria-selected="' + (ti === 0) + '">' + esc(t.label) + '</button>';
+        var subBtns = '', grpPanes = '';
+        t.groups.forEach(function (g, gi) {
+          var act = (ti === 0 && gi === 0) ? ' act' : '';
+          subBtns += '<button type="button" class="tab' + act + '" data-gi="' + ti + '-' + gi + '" role="tab" aria-selected="' + (act !== '') + '">' + esc(g.label) + '</button>';
+          g.markets.forEach(function (m) { marketById.set(m.id, m); });
+          grpPanes += '<div class="group' + act + '" data-gp="' + ti + '-' + gi + '" role="tabpanel"><div class="group-grid">' +
+            g.markets.map(buildMarketCard).join('') + '</div></div>';
+        });
+        subWraps += '<div class="nav-sub-wrap' + (ti === 0 ? ' act' : '') + '" data-tp="' + ti + '"><div class="nav-sub">' + subBtns + '</div>' + grpPanes + '</div>';
+      });
+
+      var legend = Object.keys(ZONE_LABELS).map(function (k) {
+        return '<span><i style="background:' + SEG_COLORS[k] + '"></i>' + ZONE_LABELS[k] + '</span>';
+      }).join('');
+
+      document.getElementById('app').innerHTML =
+        '<header class="hdr">' +
+          '<div class="hdr-brand">Futures Positioning Data<span>INSTITUTIONAL COT POSITIONING &middot; COMPUTED FROM CFTC DATA</span></div>' +
+          '<div class="hdr-right">' +
+            '<div class="upd">Data as of ' + esc(data.asOf) + '</div>' +
+            '<button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle dark mode">Dark / Light</button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="note" role="note"><strong>Our computed values, not RRT&rsquo;s.</strong> ' +
+          'Rank is an empirical percentile of CFTC net positions (all-time window). ' +
+          'On the 1 Dec 2026 calibration it was on average <span class="mono">~6 points</span> off RRT&rsquo;s published rank ' +
+          '(11 of 32 markets within &plusmn;1.5). Crowd level matches RRT almost exactly. ' +
+          'Treat these numbers as a working prototype, not a verified copy.</div>' +
+        '<div class="legend" aria-label="Positioning zones">' + legend + '</div>' +
+        '<div class="nav-main" role="tablist">' + mainTabs + '</div>' +
+        '<div>' + subWraps + '</div>' +
+        '<footer class="ft">Source: Official CFTC Commitments of Traders (updated Fridays after 3:30 PM ET).<br />' +
+          'Positioning rank 0&ndash;100: 0 = most bearish vs own history, 100 = most bullish. Zones: Capitulation 0&ndash;10, Underweight 10&ndash;25, Neutral 25&ndash;75, Overweight 75&ndash;90, Crowded 90&ndash;100.</footer>';
+
+      document.querySelectorAll('.nav-main .tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.nav-main .tab').forEach(function (el) { el.classList.remove('act'); el.setAttribute('aria-selected', 'false'); });
+          document.querySelectorAll('.nav-sub-wrap').forEach(function (el) { el.classList.remove('act'); });
+          document.querySelectorAll('.group').forEach(function (el) { el.classList.remove('act'); });
+          btn.classList.add('act');
+          btn.setAttribute('aria-selected', 'true');
+          var pane = document.querySelector('[data-tp="' + btn.dataset.ti + '"]');
+          pane.classList.add('act');
+          var first = pane.querySelector('.nav-sub .tab');
+          if (first) first.click();
+        });
+      });
+
+      document.querySelectorAll('.nav-sub .tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var wrap = btn.closest('.nav-sub-wrap');
+          wrap.querySelectorAll('.nav-sub .tab').forEach(function (el) { el.classList.remove('act'); el.setAttribute('aria-selected', 'false'); });
+          wrap.querySelectorAll('.group').forEach(function (el) { el.classList.remove('act'); });
+          btn.classList.add('act');
+          btn.setAttribute('aria-selected', 'true');
+          wrap.querySelector('[data-gp="' + btn.dataset.gi + '"]').classList.add('act');
+          drawVisibleCharts();
+        });
+      });
+
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        document.body.classList.toggle('dark');
+        try { localStorage.setItem('fp-theme', isDark() ? 'dark' : 'light'); } catch (e) {}
+        redrawAllCharts();
+      });
+
+      // Reset-zoom buttons (touch/mobile have no double-click): delegated,
+      // works for cards rendered later too.
+      document.getElementById('app').addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('.zoom-reset') : null;
+        if (!btn) return;
+        var canvas = document.getElementById(btn.dataset.resetFor);
+        if (canvas && charts.has(canvas)) charts.get(canvas).resetZoom();
+      });
+
+      drawVisibleCharts();
+    }
+
+    function showError(msg) {
+      document.getElementById('app').innerHTML =
+        '<div class="status err" role="alert">' + esc(msg) + '</div>';
+    }
+
+    function applyTheme() {
+      var saved = null;
+      try { saved = localStorage.getItem('fp-theme'); } catch (e) {}
+      if (saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.body.classList.add('dark');
+      }
+    }
+
+    async function init() {
+      applyTheme();
+      if (typeof Chart === 'undefined') {
+        showError('Chart library failed to load. Check your connection and reload the page.');
+        return;
+      }
+      try {
+        var res = await fetch('positioning_data.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        if (!data.tabs || !data.tabs.length) throw new Error('Empty data file');
+        render();
+      } catch (err) {
+        showError('Could not load positioning_data.json (' + err.message + '). ' +
+          'Serve this folder over HTTP — for example: python3 -m http.server 8000 — then open http://localhost:8000/');
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
