@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fair Value — Debt-Driven Anchor</title>
+  <meta name="description" content="Fair value vs price, valuation gauge, 2-year scenarios and rally watch for Gold, S&P 500, US 30 and Nasdaq 100. 20 years of daily history." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <style>
+    :root {
+      --bg: #F4F7F5; --card: #FFFFFF; --border: #D9E4DF; --border-strong: #B9CFC6;
+      --text: #14302C; --muted: #56706B; --muted-2: #7A938C;
+      --accent: #14302C; --accent-fg: #FFFFFF;
+      --gold: #C98A1B; --green: #1E7A55; --red: #B4432F;
+      --st-low: #4F8CF7; --cheap: #22B5A8; --fair: #34C47C; --exp: #E3B341; --st-high: #F26B6B;
+      --shadow: 0 1px 2px rgba(20, 48, 44, 0.06), 0 8px 24px rgba(20, 48, 44, 0.07);
+      --focus: #1E6B63;
+      --sel-bg: #14302C; --sel-fg: #F4F7F5;
+    }
+    body.dark {
+      --bg: #0E1C19; --card: #142723; --border: #28423C; --border-strong: #3A5A51;
+      --text: #E8EFEC; --muted: #9EB5AE; --muted-2: #7E9A92;
+      --accent: #4DB5AB; --accent-fg: #0E1C19;
+      --gold: #D9A441; --green: #5BC49A; --red: #F08070;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+      --focus: #7ED3C6;
+      --sel-bg: #4DB5AB; --sel-fg: #0E1C19;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; padding: 20px 20px 40px; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif; line-height: 1.45; }
+    ::selection { background: var(--sel-bg); color: var(--sel-fg); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .mono, .num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+    .hdr-brand { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+    .hdr-brand span { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; margin-top: 4px; }
+    .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .upd { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); background: var(--card); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; }
+    .theme-btn { cursor: pointer; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 12px; font-family: inherit; }
+    .theme-btn:hover { border-color: var(--border-strong); }
+    .note { background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 10px; padding: 12px 16px; margin: 10px 0 18px; font-size: 13px; color: var(--muted); box-shadow: var(--shadow); }
+    .note strong { color: var(--text); }
+    .note .mono { color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .nav-main { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab { cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; font-family: inherit; }
+    .tab:hover { border-color: var(--border-strong); }
+    .tab.act { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .pnl { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px; }
+    .pnl-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .pnl-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .pill { font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+    .pill.hot { background: var(--exp); border-color: var(--exp); color: #3A2E00; }
+    .pill.ok { background: var(--fair); border-color: var(--fair); color: #06281A; }
+    .pill.plain { background: rgba(138,161,155,0.12); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+    .stat { background: rgba(138,161,155,0.08); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .up { color: var(--green); } .dn { color: var(--red); } .nt { color: var(--muted); }
+    /* Valuation gauge */
+    .gauge { margin-top: 16px; }
+    .gauge-ttl { font-size: 12px; color: var(--muted); }
+    .gauge-area { position: relative; padding-top: 26px; }
+    .gauge-pill { position: absolute; top: 0; transform: translateX(-50%); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+    .gauge-bar { position: relative; display: flex; height: 10px; border-radius: 99px; overflow: hidden; }
+    .gauge-seg { height: 100%; opacity: 0.35; }
+    .gauge-seg.on { opacity: 1; }
+    .gauge-now { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--text); z-index: 3; }
+    .gauge-scale { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .gauge-lines { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .chart-wrap { position: relative; height: 300px; width: 100%; margin-top: 10px; }
+    .chart-wrap.tall { height: 340px; }
+    .chart-hint { font-size: 10px; color: var(--muted); text-align: center; margin-top: 6px; }
+    .zoom-reset { display: block; margin: 6px auto 0; cursor: pointer; background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; font-family: inherit; }
+    .zoom-reset:hover { border-color: var(--border-strong); color: var(--text); }
+    .range-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .range-btns .tab { padding: 5px 12px; font-size: 12px; }
+    table.scen { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    table.scen th, table.scen td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    table.scen th { font-size: 11px; color: var(--muted); font-weight: 600; }
+    table.scen td.num { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+    .ft { font-size: 12px; color: var(--muted); margin-top: 20px; text-align: center; line-height: 1.6; }
+    .status { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+    .status.err { color: var(--red); }
+    @media (max-width: 480px) {
+      body { padding: 14px 12px 32px; }
+      .hdr-brand { font-size: 21px; }
+      .pnl { padding: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="status" role="status">Loading fair value data…</div>
+  </div>
+
+  <script>
+    'use strict';
+    var ZONE_COLORS = { 'Stretched low': '#4F8CF7', 'Cheap': '#22B5A8', 'Fair': '#34C47C', 'Expensive': '#E3B341', 'Stretched high': '#F26B6B' };
+    var ZONE_ORDER = ['Stretched low', 'Cheap', 'Fair', 'Expensive', 'Stretched high'];
+    var ASSETS = [
+      { id: 'gold', label: 'Gold' },
+      { id: 'sp500', label: 'S&P 500' },
+      { id: 'us30', label: 'US 30' },
+      { id: 'nas100', label: 'Nasdaq 100' }
+    ];
+    var charts = new Map();
+    var data = null;      // current asset JSON
+    var assetId = 'gold';
+    var rangeYears = null; // null = All
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function fmt(n, dec) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: dec == null ? 0 : dec }); }
+    function isDark() { return document.body.classList.contains('dark'); }
+    function zoneOf(y) {
+      if (y < -1.5) return 'Stretched low';
+      if (y < -0.5) return 'Cheap';
+      if (y <= 0.5) return 'Fair';
+      if (y <= 1.5) return 'Expensive';
+      return 'Stretched high';
+    }
+    function gaugePos(y) { // bars.y range roughly -2.5..+4.5 -> clamp to -2.5..+2.5 for display
+      return Math.min(100, Math.max(0, ((y + 2.5) / 5) * 100));
+    }
+    function destroyCharts() { charts.forEach(function (c) { c.destroy(); }); charts.clear(); }
+
+    function gridTick() {
+      var dark = isDark();
+      return {
+        grid: dark ? 'rgba(232,239,236,0.08)' : 'rgba(20,48,44,0.08)',
+        tick: dark ? '#A3B9B2' : '#56706B'
+      };
+    }
+    function zoomOpts() {
+      return { zoom: { wheel: { enabled: true, modifierKey: ['ctrl', 'meta'], speed: 0.08 }, pinch: { enabled: true }, mode: 'x' }, pan: { enabled: true, mode: 'x' } };
+    }
+
+    // Downsample daily series to at most ~260 points for charting.
+    function decimate(dates, vals) {
+      var step = Math.max(1, Math.floor(dates.length / 260));
+      var d = [], v = [];
+      for (var i = 0; i < dates.length; i += step) { d.push(dates[i]); v.push(vals[i]); }
+      if (dates.length && d[d.length - 1] !== dates[dates.length - 1]) { d.push(dates[dates.length - 1]); v.push(vals[vals.length - 1]); }
+      return { dates: d, vals: v };
+    }
+    function windowSeries(dates, vals) {
+      if (!rangeYears) return decimate(dates, vals);
+      var last = new Date(dates[dates.length - 1]);
+      var cut = new Date(last); cut.setFullYear(cut.getFullYear() - rangeYears);
+      var d = [], v = [];
+      for (var i = 0; i < dates.length; i++) {
+        if (new Date(dates[i]) >= cut) { d.push(dates[i]); v.push(vals[i]); }
+      }
+      return decimate(d, v);
+    }
+
+    function drawMainChart() {
+      var canvas = document.getElementById('c-main');
+      if (!canvas) return;
+      var g = gridTick();
+      var price = windowSeries(data.chart.x, data.chart.price);
+      var fair = windowSeries(data.chart.x, data.chart.fair);
+      var dark = isDark();
+      var priceColor = dark ? '#E8EFEC' : '#14302C';
+      var ahead = data.chart.ahead;
+      var paths = ahead.paths; // each {name, key, y[25]}
+      var pathColors = ['#C98A1B', '#F26B6B', '#22B5A8', '#4F8CF7'];
+      var datasets = [
+        { label: 'Price', data: price.vals, borderColor: priceColor, borderWidth: 2, pointRadius: 0, tension: 0.1 },
+        { label: 'Fair value', data: fair.vals, borderColor: '#C98A1B', borderWidth: 2, borderDash: [5, 4], pointRadius: 0, tension: 0.1 },
+        { label: 'Scenario fan (low)', data: ahead.low, borderColor: 'rgba(138,161,155,0.4)', borderWidth: 1, borderDash: [2, 4], pointRadius: 0, fill: false },
+        { label: 'Scenario fan (high)', data: ahead.high, borderColor: 'rgba(138,161,155,0.4)', borderWidth: 1, borderDash: [2, 4], pointRadius: 0, fill: '-1', backgroundColor: 'rgba(138,161,155,0.10)' }
+      ];
+      paths.forEach(function (p, i) {
+        datasets.push({ label: p.name + ' (2y)', data: p.y, borderColor: pathColors[i], borderWidth: 1.5, borderDash: [6, 3], pointRadius: 0, tension: 0.1 });
+      });
+      var labels = price.dates.concat(ahead.x.slice(1));
+      // Scenario series start at the last price date; pad them to the main timeline.
+      var nMain = price.dates.length;
+      datasets.forEach(function (ds, i) {
+        if (i < 2) return;
+        var padded = new Array(nMain - 1).fill(null).concat(ds.data);
+        ds.data = padded;
+      });
+      var ch = new Chart(canvas, {
+        type: 'line',
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            zoom: zoomOpts(),
+            legend: { labels: { color: g.tick, font: { size: 10 }, boxWidth: 12 } },
+            tooltip: { callbacks: { label: function (ctx) { return ' ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); } } }
+          },
+          scales: {
+            x: { ticks: { color: g.tick, font: { size: 9 }, maxTicksLimit: 8, callback: function (v, i) { return labels[i] ? labels[i].slice(0, 7) : ''; } }, grid: { color: g.grid } },
+            y: { type: 'logarithmic', ticks: { color: g.tick, font: { size: 9 }, callback: function (v) { return fmt(v); } }, grid: { color: g.grid } }
+          }
+        }
+      });
+      canvas.addEventListener('dblclick', function () { ch.resetZoom(); });
+      charts.set(canvas, ch);
+    }
+
+    function drawRallyChart() {
+      var canvas = document.getElementById('c-rally');
+      if (!canvas) return;
+      var g = gridTick();
+      var dark = isDark();
+      var r = data.rally;
+      // Weekly history: r.price / r.fair are {x:[1042 dates], y:[1042 values]};
+      // r.watch is {x:[1066], y:[1066]} — 1042 weekly points then 24 monthly points.
+      var labels = [], pv = [], fv = [], wv = [];
+      var step = Math.max(1, Math.floor(r.price.x.length / 260));
+      for (var i = 0; i < r.price.x.length; i += step) {
+        labels.push(r.price.x[i]); pv.push(r.price.y[i]); fv.push(r.fair.y[i]); wv.push(r.watch.y[i]);
+      }
+      var ch = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Price (weekly)', data: pv, borderColor: dark ? '#E8EFEC' : '#14302C', borderWidth: 1.8, pointRadius: 0, tension: 0.1 },
+            { label: 'Fair value (weekly)', data: fv, borderColor: '#C98A1B', borderWidth: 1.8, borderDash: [5, 4], pointRadius: 0, tension: 0.1 },
+            { label: 'Rally watch zone', data: wv, borderColor: '#F26B6B', borderWidth: 1.5, borderDash: [6, 3], pointRadius: 0, tension: 0.1 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            zoom: zoomOpts(),
+            legend: { labels: { color: g.tick, font: { size: 10 }, boxWidth: 12 } },
+            tooltip: { callbacks: { label: function (ctx) { return ' ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); } } }
+          },
+          scales: {
+            x: { ticks: { color: g.tick, font: { size: 9 }, maxTicksLimit: 8, callback: function (v, i) { return labels[i] ? labels[i].slice(0, 7) : ''; } }, grid: { color: g.grid } },
+            y: { type: 'logarithmic', ticks: { color: g.tick, font: { size: 9 }, callback: function (v) { return fmt(v); } }, grid: { color: g.grid } }
+          }
+        }
+      });
+      canvas.addEventListener('dblclick', function () { ch.resetZoom(); });
+      charts.set(canvas, ch);
+    }
+
+    function drawBarsChart() {
+      var canvas = document.getElementById('c-bars');
+      if (!canvas) return;
+      var g = gridTick();
+      var bars = data.chart.bars;
+      var ch = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: bars.x,
+          datasets: [{
+            label: 'Valuation gauge',
+            data: bars.y,
+            backgroundColor: bars.zone.map(function (z) { return ZONE_COLORS[z] || ZONE_COLORS[zoneOf(0)]; }),
+            borderWidth: 0, barPercentage: 0.9, categoryPercentage: 0.9
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            zoom: zoomOpts(),
+            legend: { display: false },
+            tooltip: { callbacks: {
+              title: function (items) { return items.length ? bars.x[items[0].dataIndex] : ''; },
+              label: function (ctx) { return ' Gauge: ' + ctx.parsed.y + ' — ' + zoneOf(ctx.parsed.y); }
+            } }
+          },
+          scales: {
+            x: { ticks: { color: g.tick, font: { size: 9 }, maxTicksLimit: 10, callback: function (v, i) { return bars.x[i] ? bars.x[i].slice(0, 7) : ''; } }, grid: { color: g.grid } },
+            y: { ticks: { color: g.tick, font: { size: 9 } }, grid: { color: g.grid } }
+          }
+        }
+      });
+      canvas.addEventListener('dblclick', function () { ch.resetZoom(); });
+      charts.set(canvas, ch);
+    }
+
+    function render() {
+      var last = data.chart.last;
+      var premium = (last.priceY - last.fairY) / last.fairY * 100;
+      var bars = data.chart.bars;
+      var latestY = bars.y[bars.y.length - 1];
+      var zone = bars.zone[bars.zone.length - 1]; // shipped zone (verdict follows this, not premium %)
+      var verdict = (zone === 'Fair') ? 'At fair value' : 'Above fair value';
+      var verdictCls = (zone === 'Fair') ? 'ok' : 'hot';
+      var ahead = data.chart.ahead;
+      var scenRows = ahead.paths.map(function (p) {
+        var end = p.y[p.y.length - 1];
+        var cagr = (Math.pow(end / last.fairY, 1 / 2) - 1) * 100;
+        return '<tr><td>' + esc(p.name) + '</td><td class="num">' + fmt(end) + '</td><td class="num">' + (cagr >= 0 ? '+' : '') + cagr.toFixed(1) + '% / yr</td></tr>';
+      }).join('');
+      var watch = data.rally.watch;
+      // Last weekly point is index (rally.price.x.length - 1); 12M is the 2027-12-01 monthly point.
+      var todayIdx = data.rally.price.x.length - 1;
+      var m12Idx = watch.x.indexOf('2027-12-01');
+      var watchToday = watch.y[todayIdx];
+      var watch12m = m12Idx >= 0 ? watch.y[m12Idx] : watch.y[watch.y.length - 13];
+      var rallyRows = data.rally.rallies.map(function (r) {
+        return '<tr><td>' + esc(r.x) + '</td><td class="num">' + esc(r.text) + '</td></tr>';
+      }).join('');
+      var k = (watchToday / last.fairY).toFixed(4);
+
+      var gaugeSegs = [
+        { k: 'Stretched low', w: 20 }, { k: 'Cheap', w: 20 }, { k: 'Fair', w: 20 },
+        { k: 'Expensive', w: 20 }, { k: 'Stretched high', w: 20 }
+      ].map(function (s) {
+        return '<div class="gauge-seg' + (s.k === zone ? ' on' : '') + '" style="width:' + s.w + '%;background:' + ZONE_COLORS[s.k] + '"></div>';
+      }).join('');
+
+      var tabs = ASSETS.map(function (a) {
+        return '<button type="button" class="tab' + (a.id === assetId ? ' act' : '') + '" data-asset="' + a.id + '" role="tab" aria-selected="' + (a.id === assetId) + '">' + esc(a.label) + '</button>';
+      }).join('');
+
+      var legend = ZONE_ORDER.map(function (z) {
+        return '<span><i style="background:' + ZONE_COLORS[z] + '"></i>' + z + '</span>';
+      }).join('');
+
+      var rangeBtns = [[1, '1Y'], [3, '3Y'], [5, '5Y'], [10, '10Y'], [null, 'All']].map(function (rb) {
+        return '<button type="button" class="tab' + (rangeYears === rb[0] ? ' act' : '') + '" data-range="' + (rb[0] == null ? '' : rb[0]) + '">' + rb[1] + '</button>';
+      }).join('');
+
+      document.getElementById('app').innerHTML =
+        '<header class="hdr">' +
+          '<div class="hdr-brand">Fair Value<span>DEBT-DRIVEN ANCHOR &middot; ' + esc(data.name.toUpperCase()) + '</span></div>' +
+          '<div class="hdr-right">' +
+            '<div class="upd">Updated ' + esc(data.chart.last.x) + '</div>' +
+            '<button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle dark mode">Dark / Light</button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="note" role="note"><strong>Display data: RRT&rsquo;s own published values</strong> (embedded JSON, 8 Dec 2026) — shown here for calibration, not our computed values. ' +
+          'Our reconstruction from public macro data is <strong>not exact yet</strong>: US federal debt alone fits fair value with MAPE ' +
+          '<span class="mono">5–14%</span> by asset; the best 4-driver fit reaches <span class="mono">2.6–5.8%</span> but looks like overfitting. ' +
+          'See <span class="mono">DRIVER_TESTS.md</span> for the tested numbers.</div>' +
+        '<div class="legend" aria-label="Valuation zones">' + legend + '</div>' +
+        '<div class="nav-main" role="tablist">' + tabs + '</div>' +
+
+        '<section class="pnl">' +
+          '<div class="pnl-title">' + esc(data.name) + ' — fair value vs price</div>' +
+          '<div class="pnl-sub">Fair value is a structural anchor, not a price target. Educational information, not financial advice.</div>' +
+          '<div class="pills">' +
+            '<span class="pill ' + verdictCls + '">' + verdict + ' / ' + esc(zone) + '</span>' +
+            '<span class="pill plain">No recession signal</span>' +
+            '<span class="pill plain">Post-QT</span>' +
+          '</div>' +
+          '<div class="stats">' +
+            '<div class="stat"><div class="stat-lbl">Price</div><div class="stat-val">' + fmt(last.priceY) + '</div><div class="stat-sub">' + esc(last.x) + '</div></div>' +
+            '<div class="stat"><div class="stat-lbl">Fair value</div><div class="stat-val">' + fmt(last.fairY) + '</div><div class="stat-sub">debt-driven anchor</div></div>' +
+            '<div class="stat"><div class="stat-lbl">Premium</div><div class="stat-val ' + (premium >= 0 ? 'up' : 'dn') + '">' + (premium >= 0 ? '+' : '') + premium.toFixed(1) + '%</div><div class="stat-sub">(price − fair) / fair</div></div>' +
+            '<div class="stat"><div class="stat-lbl">Valuation gauge</div><div class="stat-val">' + latestY.toFixed(2) + '</div><div class="stat-sub">' + esc(zone) + ' — latest month</div></div>' +
+          '</div>' +
+          '<div class="gauge">' +
+            '<div class="gauge-ttl">Valuation gauge (monthly, ±0.5 / ±1.5 zones)</div>' +
+            '<div class="gauge-area">' +
+              '<div class="gauge-pill" style="left:' + Math.min(94, Math.max(6, gaugePos(latestY))) + '%;background:' + ZONE_COLORS[zone] + '">' + esc(zone) + ' ' + latestY.toFixed(2) + '</div>' +
+              '<div class="gauge-bar">' + gaugeSegs +
+                '<div class="gauge-now" style="left:' + gaugePos(latestY) + '%"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="gauge-scale"><span>−2.5</span><span>−1.5</span><span>−0.5</span><span>+0.5</span><span>+1.5</span><span>+2.5</span></div>' +
+            '<div class="gauge-lines">Reference lines on the bars chart — tops (avg) <span class="mono">' + data.chart.tops + '</span> · bottoms (avg) <span class="mono">' + data.chart.bottoms + '</span> · derivation still unknown, see DRIVER_TESTS.md</div>' +
+          '</div>' +
+          '<div class="range-btns">' + rangeBtns + '</div>' +
+          '<div class="chart-wrap tall"><canvas id="c-main" aria-label="Price vs fair value chart"></canvas></div>' +
+          '<button type="button" class="zoom-reset" data-reset-for="c-main">Reset zoom</button>' +
+          '<div class="chart-hint">Ctrl / Cmd + scroll = zoom &middot; Drag = pan &middot; Double-click = reset &middot; Log scale</div>' +
+        '</section>' +
+
+        '<section class="pnl">' +
+          '<div class="pnl-title">Fair value in 2 years — scenarios</div>' +
+          '<div class="pnl-sub">End values, Dec 2028. The shaded fan is the range of outcomes across the scenarios' + (assetId === 'gold' ? ' and dollar moves' : '') + '.</div>' +
+          '<table class="scen"><thead><tr><th>Scenario</th><th>Fair value, Dec 2028</th><th>Implied growth</th></tr></thead><tbody>' + scenRows + '</tbody></table>' +
+        '</section>' +
+
+        '<section class="pnl">' +
+          '<div class="pnl-title">Rally watch</div>' +
+          '<div class="pnl-sub">If price falls to the watch zone, history says a big rally often follows. Watch zone = <span class="mono">' + k + ' × fair value</span> for this asset.</div>' +
+          '<div class="stats">' +
+            '<div class="stat"><div class="stat-lbl">Watch zone — today</div><div class="stat-val">' + fmt(watchToday) + '</div><div class="stat-sub">below ~' + fmt(Math.round(watchToday / 50) * 50) + '</div></div>' +
+            '<div class="stat"><div class="stat-lbl">Watch zone — in 12 months</div><div class="stat-val">' + fmt(watch12m) + '</div><div class="stat-sub">below ~' + fmt(Math.round(watch12m / 50) * 50) + '</div></div>' +
+            '<div class="stat"><div class="stat-lbl">Big rallies since 2006</div><div class="stat-val">' + data.rally.rallies.length + '</div><div class="stat-sub">from the watch zone</div></div>' +
+          '</div>' +
+          '<div class="chart-wrap"><canvas id="c-rally" aria-label="Rally map chart"></canvas></div>' +
+          '<button type="button" class="zoom-reset" data-reset-for="c-rally">Reset zoom</button>' +
+          '<div class="chart-hint">Ctrl / Cmd + scroll = zoom &middot; Drag = pan &middot; Double-click = reset &middot; Log scale</div>' +
+          '<table class="scen"><thead><tr><th>Rally start</th><th>12-month gain</th></tr></thead><tbody>' + rallyRows + '</tbody></table>' +
+        '</section>' +
+
+        '<section class="pnl">' +
+          '<div class="pnl-title">Valuation bars — monthly gauge since Dec 2006</div>' +
+          '<div class="pnl-sub">Each bar is one month&rsquo;s gauge value, coloured by zone. Best-tested reading of the gauge: a 10-year rolling z-score of log(price/fair) — MAE 0.31–0.38, not proven exact.</div>' +
+          '<div class="chart-wrap"><canvas id="c-bars" aria-label="Monthly valuation bars chart"></canvas></div>' +
+          '<button type="button" class="zoom-reset" data-reset-for="c-bars">Reset zoom</button>' +
+          '<div class="chart-hint">Ctrl / Cmd + scroll = zoom &middot; Drag = pan &middot; Double-click = reset</div>' +
+        '</section>' +
+
+        '<footer class="ft">Data: RRT&rsquo;s published embedded values (8 Dec 2026), 5,020 daily points per asset since 26 Dec 2006.<br />' +
+          'Fair value is a structural anchor, not a price target. Educational information, not financial advice.</footer>';
+
+      document.querySelectorAll('.nav-main .tab').forEach(function (btn) {
+        btn.addEventListener('click', function () { loadAsset(btn.dataset.asset); });
+      });
+      document.querySelectorAll('.range-btns .tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          rangeYears = btn.dataset.range === '' ? null : parseInt(btn.dataset.range, 10);
+          destroyCharts();
+          render();
+        });
+      });
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        document.body.classList.toggle('dark');
+        try { localStorage.setItem('fv-theme', isDark() ? 'dark' : 'light'); } catch (e) {}
+        destroyCharts();
+        render();
+      });
+      document.getElementById('app').addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('.zoom-reset') : null;
+        if (!btn) return;
+        var canvas = document.getElementById(btn.dataset.resetFor);
+        if (canvas && charts.has(canvas)) charts.get(canvas).resetZoom();
+      });
+
+      drawMainChart();
+      drawRallyChart();
+      drawBarsChart();
+    }
+
+    function showError(msg) {
+      document.getElementById('app').innerHTML = '<div class="status err" role="alert">' + esc(msg) + '</div>';
+    }
+
+    function applyTheme() {
+      var saved = null;
+      try { saved = localStorage.getItem('fv-theme'); } catch (e) {}
+      if (saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.body.classList.add('dark');
+      }
+    }
+
+    async function loadAsset(id) {
+      assetId = id;
+      destroyCharts();
+      document.getElementById('app').innerHTML = '<div class="status" role="status">Loading ' + esc(id) + '…</div>';
+      try {
+        var res = await fetch('data/' + id + '.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        render();
+      } catch (err) {
+        showError('Could not load data/' + esc(id) + '.json (' + err.message + '). ' +
+          'Serve this folder over HTTP — for example: python3 -m http.server 8000 — then open http://localhost:8000/');
+      }
+    }
+
+    function init() {
+      applyTheme();
+      if (typeof Chart === 'undefined') {
+        showError('Chart library failed to load. Check your connection and reload the page.');
+        return;
+      }
+      loadAsset('gold');
+    }
+    init();
+  </script>
+</body>
+</html>

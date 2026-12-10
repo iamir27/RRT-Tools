@@ -40,7 +40,38 @@ Cotton, Cocoa). Leveraged Funds — Financials (S&P 500, Nasdaq 100, Dow,
 Russell 2000), FX (EUR, JPY, GBP, AUD, CAD, CHF, MXN), Crypto (Bitcoin,
 Ethereum).
 
+## Fair Value (`fairvalue/`)
+
+A second prototype: a Fair Value dashboard for 4 assets (Gold, S&P 500,
+US 30, Nasdaq 100) — price vs fair value, premium, valuation meter,
+scenario fan, rally watch, monthly valuation bars. Same RRT-style look as
+the Futures dashboard.
+
+- `fairvalue/index.html` — the dashboard (fetches `fairvalue/data/*.json`,
+  so it needs HTTP, not `file://`).
+- `fairvalue/data/{gold,sp500,us30,nas100}.json` — **RRT's own published
+  embedded values, 8 Dec 2026** (5,020 daily price+fair points per asset
+  since 26 Dec 2006), shown here for calibration — **not** our computed
+  values. The page says this plainly.
+- `fairvalue/DRIVER_TESTS.md` — driver tests against the 20-year series
+  (10 Dec 2026).
+
+### Fair Value accuracy (honest, tested 10 Dec 2026)
+
+- **US federal debt is the strongest single driver** (level correlation
+  with log fair value: equities 0.992, Gold 0.919), but debt alone does
+  **not** reproduce fair value exactly: MAPE Gold 13.6% / S&P 500 6.2% /
+  US 30 5.0% / Nasdaq 100 9.1%. A 4-driver fit is closer (MAPE 2.6–5.8%)
+  but looks like overfitting, not the true formula.
+- The three equity fair series share one growth shape (daily changes
+  correlate 1.000); Gold correlates 0.95 with them.
+- Valuation gauge ≈ 10-year rolling z-score of log(price/fair) — best
+  candidate so far, not proven exact.
+- `tops`/`bottoms` reference lines are still unresolved. No exact Fair
+  Value formula yet — this prototype displays RRT's values while the
+  formula is tested.
+
 ## Status
 
-Futures Positioning only. Options Key Levels and Fair Value are not in this
-repo yet.
+Futures Positioning and Fair Value are in this repo. Options Key Levels
+is not in this repo yet.
