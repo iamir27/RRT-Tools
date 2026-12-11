@@ -1,35 +1,43 @@
 """
-build_positioning_v2.py — Futures Positioning builder, CALIBRATED v2.
+build_positioning.py — Futures Positioning builder, CALIBRATED v3 (exact).
 
-WINNING FORMULA (calibrated 10 Dec 2026 against RRT's own 104-week rank series,
-~/workspace/user/files/admin_ajax.txt, asOf 01 Dec 2026, 32 markets):
-  Empirical Percentile (mid-rank, kind='mean') of RAW NET (Managed Money /
-  Leveraged Funds long - short, futures-only) over ALL available history,
-  expanding window from each market's first CFTC week.
-  Full-series fit: MAE 1.82 pts, 2222/3328 within +/-1.5; latest rank: MAE 0.72,
-  29/32 within +/-1.5. (Percentile-kind weak/strict tie within 0.02 MAE.)
-  Prior v1 best (10y window, 2016-2026): MAE 6.08 — the 6-point error was the
-  truncated window: the 2006-2011 history (incl. financial-crisis extremes)
-  anchors the percentile. 15y window already degrades to MAE 3.97.
-  Min-Max, Net/OI, combined (futures+options), legacy Non-commercial and the
-  shipped-104w fixed window were all tested and are all worse (see
-  ~/workspace/rrt-tools/calibration_v2_results.json).
-  Residual: concentrated in Nasdaq (MAE 10.2) and Ether (6.4) — no candidate
-  formula fixes them; likely a vendor/data difference for those two markets,
-  not a formula difference. Russell (4.6) has a 2009-2017 gap in the CFTC
-  series (contract delisted/relisted); Dow 3.6. All other 28 markets <= 2.7.
+EXACT FORMULA (solved 11 Dec 2026 against RRT's shipped 104-week rank series,
+admin_ajax.txt, asOf 01 Dec 2026, 32 markets; see CALIBRATION_V2.md):
+  rank_t = 100 x (# history weeks with net <= net_t) / (# history weeks)
+  i.e. a WEAK STATIC percentile of RAW NET (Managed Money / Leveraged Funds
+  long - short, futures-only) against the FULL history available at
+  publication — the same final reference set for every chart week (not an
+  expanding window). Unrounded fit: full-series MAE 0.026 pts, 3328/3328
+  within +/-1.5; latest-rank MAE 0.022. Residual is RRT's 1-decimal rounding
+  (Dow series MAE 0.06 is the worst market).
+  The same static weak percentile reproduces the OI % series (chart MAE
+  0.002, 3322/3328 exact as integers), flat level (% of reference weeks
+  with net < 0) and average level (weak percentile of mean net).
+
+VENDOR SERIES MAPPING (verified by exact crowd / longs-shorts / OI matches):
+  Nasdaq  = E-mini (209742) before 2010-06-15, then NASDAQ-100 Consolidated
+            (20974+) as-is; no rescaling at the splice or at CFTC's
+            2023-05-02 consolidated scale change.
+  Dow     = DJIA Consolidated (12460+) only, from 2010-06-15.
+  Russell = CME E-mini (239742) post-relisting segment only, from 2017-08-15.
+  Ether   = main Ether Cash Settled (146021) futures-only, from 2021-04-06.
+  S&P 500 = E-mini (13874A), not consolidated.
+  All other markets: single CFTC code as listed in MARKETS_CONFIG.
+
+12-WEEK STATS (near-exact, MAE 0.05 / 0.19): over historical weeks in the
+same zone as today, avgChange12w = mean((net_{t+12} - net_t) / OI_t) x 100,
+positionsHigher12w = % of those weeks with net_{t+12} > net_t. Small
+residual remains (worst avg error 0.25), so these are still approximate.
 
 HISTORY: Disaggregated + TFF start 13 Jun 2006. Per-year files only exist
 2010+; 2006-2009 comes from the combined hist files
 fut_disagg_txt_hist_2006_2016.zip / fin_fut_txt_2006_2016.zip.
-Per-market actual coverage: most markets 2006-06-13..2026-12-01 (1069 weeks);
-Russell 2000 only 605 weeks (gap 2008-2017); Bitcoin from 2018-04-10 (452w);
-Ether from 2021-04-06 (296w). All 32 markets have all 104 weeks of the
-2024-12-10..2026-12-01 RRT window.
+Note: historical chart ranks shift slightly each week as the reference set
+grows — that is RRT's own behaviour under a static full-history percentile.
 
-Cache: ~/workspace/rrt-tools/cftc_cache_v2/ (shared with the calibration run).
-Output: ~/workspace/rrt-tools/positioning_data_v2.json
-Does NOT touch ~/workspace/rrt-tools/repo/ and pushes nothing to GitHub.
+Cache: cftc_cache_v2/ beside this script (shared with calibration runs).
+Output: positioning_data.json beside this script.
+Usage: python3 build_positioning.py [--as-of YYYY-MM-DD] [--refresh]
 """
 import argparse
 import io
@@ -44,13 +52,13 @@ import pandas as pd
 # ==========================================
 # CONFIGURATION — calibrated winner, do not change without re-calibrating
 # ==========================================
-BASE_DIR = os.path.expanduser("~/workspace/rrt-tools")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(BASE_DIR, "cftc_cache_v2")
-OUTPUT_JSON = os.path.join(BASE_DIR, "positioning_data_v2.json")
+OUTPUT_JSON = os.path.join(BASE_DIR, "positioning_data.json")
 CHART_WEEKS = 104      # Show last 2 years (104 weeks) on chart
 FORWARD_WEEKS = 12     # 12-week historical forward lookahead
 HIST_START_YEAR = 2006  # CFTC Disaggregated/TFF history starts 13 Jun 2006
-METHOD, BASIS, LOOKBACK = "pct", "net", None  # EmpPct | Raw Net | All-Time
+# Exact formula: weak static full-history percentile of raw net (see header).
 
 # Exact 32 markets matching RRT order & IDs
 MARKETS_CONFIG = [
@@ -102,9 +110,12 @@ MARKETS_CONFIG = [
                 "label": "Financials",
                 "markets": [
                     {"id": "sp500", "name": "S&P 500", "sub": "Leveraged Funds · Financials", "code": "13874A"},
-                    {"id": "nasdaq", "name": "Nasdaq 100", "sub": "Leveraged Funds · Financials", "code": "209742"},
-                    {"id": "dow", "name": "Dow Jones (US30)", "sub": "Leveraged Funds · Financials", "code": "124603"},
-                    {"id": "russell", "name": "Russell 2000", "sub": "Leveraged Funds · Financials", "code": "239742"},
+                    {"id": "nasdaq", "name": "Nasdaq 100", "sub": "Leveraged Funds · Financials",
+                     "series": [("209742", None, "2010-06-15"), ("20974+", "2010-06-15", None)]},
+                    {"id": "dow", "name": "Dow Jones (US30)", "sub": "Leveraged Funds · Financials",
+                     "series": [("12460+", "2010-06-15", None)]},
+                    {"id": "russell", "name": "Russell 2000", "sub": "Leveraged Funds · Financials",
+                     "series": [("239742", "2017-08-15", None)]},
                 ],
             },
             {
@@ -246,42 +257,45 @@ def get_zone(rank_val):
         return "crowded", "Crowded"
 
 
-def score_series(vals, method="pct", lookback=None):
+def select_market_series(src_df, meta):
+    """Vendor series mapping: single code, or spliced (code, from, to) segments.
+
+    Segment bounds are [from, to) on the report date; None means unbounded.
+    Values are taken as-is — no rescaling at any splice.
     """
-    method='pct'    -> Empirical percentile rank (0..100)
-    method='minmax' -> Min-Max range scaling (0..100)
-    lookback=None   -> All available history up to index i
+    if "series" not in meta:
+        return src_df[src_df["code"] == meta["code"].zfill(6)]
+    parts = []
+    for code, start, end in meta["series"]:
+        seg = src_df[src_df["code"] == code.zfill(6)]
+        if start:
+            seg = seg[seg["date"] >= start]
+        if end:
+            seg = seg[seg["date"] < end]
+        parts.append(seg)
+    return (pd.concat(parts, ignore_index=True)
+              .sort_values("date")
+              .drop_duplicates(subset=["date"], keep="last"))
+
+
+def static_weak_percentile(vals):
+    """rank_t = 100 * (# history weeks with value <= value_t) / # history weeks.
+
+    Static: every week is scored against the same final reference set (the
+    full history in `vals`), exactly as RRT publishes it. Returns unrounded
+    percentiles; callers round only for display.
     """
-    n = len(vals)
-    ranks = np.zeros(n)
-    flats = np.zeros(n)
-
-    for i in range(n):
-        start = 0 if lookback is None else max(0, i - lookback + 1)
-        win = vals[start : i + 1]
-        cur = vals[i]
-
-        if method == "pct":
-            # Mid-rank percentile (matches R/scipy percentileofscore kind='mean')
-            less = np.sum(win < cur)
-            equal = np.sum(win == cur)
-            r = ((less + 0.5 * equal) / len(win)) * 100.0
-            fl = (np.sum(win < 0.0) / len(win)) * 100.0
-        else:
-            w_min, w_max = float(np.min(win)), float(np.max(win))
-            if w_max > w_min:
-                r = ((cur - w_min) / (w_max - w_min)) * 100.0
-                fl = ((0.0 - w_min) / (w_max - w_min)) * 100.0
-            else:
-                r, fl = 50.0, 50.0
-
-        ranks[i] = round(float(np.clip(r, 0.0, 100.0)), 1)
-        flats[i] = round(float(np.clip(fl, 0.0, 100.0)), 1)
-
-    return ranks, flats
+    vals = np.asarray(vals, dtype=float)
+    ordered = np.sort(vals)
+    return np.searchsorted(ordered, vals, side="right") / len(vals) * 100.0
 
 
-def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None, as_of_date=None):
+def weak_percentile_of(reference, x):
+    """Weak percentile of a single value x within the reference set."""
+    return float(np.mean(np.asarray(reference, dtype=float) <= x) * 100.0)
+
+
+def compute_market_metrics(df_m, meta, as_of_date=None):
     df_m = df_m.sort_values("date").reset_index(drop=True)
     if as_of_date:
         df_m = df_m[df_m["date"] <= as_of_date].reset_index(drop=True)
@@ -291,14 +305,15 @@ def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None,
     df_m["net"] = df_m["long"] - df_m["short"]
     df_m["crowd"] = np.where(df_m["oi"] > 0, (df_m["net"] / df_m["oi"]) * 100.0, 0.0)
 
-    target_vals = df_m["net"].values if basis == "net" else df_m["crowd"].values
-    ranks, flats = score_series(target_vals, method=method, lookback=lookback)
-    oi_pcts, _ = score_series(df_m["oi"].values, method=method, lookback=lookback)
+    # Exact formula: weak static percentile vs full history (see header).
+    ranks_raw = static_weak_percentile(df_m["net"].values)
+    oi_raw = static_weak_percentile(df_m["oi"].values)
+    ranks = np.round(ranks_raw, 1)
 
     df_m["rank"] = ranks
-    df_m["flat"] = flats
-    df_m["oi_pct"] = oi_pcts
-    df_m["zone"] = [get_zone(r)[0] for r in ranks]
+    df_m["rank_raw"] = ranks_raw
+    df_m["oi_pct"] = oi_raw
+    df_m["zone"] = [get_zone(r)[0] for r in ranks_raw]
 
     latest = df_m.iloc[-1]
     prev = df_m.iloc[-2]
@@ -317,13 +332,16 @@ def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None,
 
     oi_now = int(np.floor(latest["oi_pct"] + 0.5))
     oi_4w_pct = ((latest["oi"] - prev_4w["oi"]) / prev_4w["oi"] * 100.0) if prev_4w["oi"] > 0 else 0.0
-    oi_level = "high" if oi_now >= 75 else ("low" if oi_now <= 25 else ("building" if oi_4w_pct >= 3 else "normal"))
+    # OI level is a pure percentile band (verified 32/32 vs RRT):
+    # low <25, normal 25-50, building 50-75, high >=75.
+    oi_level = ("high" if oi_now >= 75 else "building" if oi_now >= 50
+                else "low" if oi_now < 25 else "normal")
     # OI direction follows the sign of the change, same as RRT:
     # any positive change is "up", any negative is "down", exactly 0 is "flat".
     oi_dir = "up" if oi_4w_pct > 0 else ("down" if oi_4w_pct < 0 else "flat")
 
-    zone_key, zone_label = get_zone(latest["rank"])
-    avg_rank = round(float(df_m["rank"].mean()), 1)
+    zone_key, zone_label = get_zone(latest["rank_raw"])
+    avg_rank = round(weak_percentile_of(df_m["net"].values, df_m["net"].mean()), 1)
     pill_left = round(float(np.clip(latest["rank"], 6, 94)), 1)
 
     # Longs vs Shorts share + relative % change in raw contract counts
@@ -333,15 +351,21 @@ def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None,
     l_chg = ((latest["long"] - prev["long"]) / prev["long"] * 100.0) if prev["long"] > 0 else 0.0
     s_chg = ((latest["short"] - prev["short"]) / prev["short"] * 100.0) if prev["short"] > 0 else 0.0
 
-    # 12-week forward conditional stats over full history
-    df_hist = df_m.iloc[:-FORWARD_WEEKS].copy()
-    df_hist["fwd_rank"] = df_m["rank"].shift(-FORWARD_WEEKS).iloc[:-FORWARD_WEEKS]
-    df_hist["fwd_chg"] = df_hist["fwd_rank"] - df_hist["rank"]
-    zone_samples = df_hist[df_hist["zone"] == zone_key]
-
-    if len(zone_samples) >= 3:
-        avg_12w = float(zone_samples["fwd_chg"].mean())
-        hit_12w = float((zone_samples["fwd_chg"] > 0).mean() * 100.0)
+    # 12-week stats (near-exact): same-zone historical weeks, forward 12w.
+    # avgChange12w = mean((net_{t+12} - net_t) / OI_t) * 100;
+    # positionsHigher12w = % of those weeks with net_{t+12} > net_t.
+    net_vals = df_m["net"].values.astype(float)
+    oi_vals = df_m["oi"].values.astype(float)
+    sample_idx = np.where(
+        (df_m["zone"].values == zone_key)
+        & (np.arange(len(df_m)) <= len(df_m) - FORWARD_WEEKS - 1)
+    )[0]
+    if len(sample_idx) >= 3:
+        avg_12w = float(np.mean(
+            (net_vals[sample_idx + FORWARD_WEEKS] - net_vals[sample_idx])
+            / oi_vals[sample_idx] * 100.0))
+        hit_12w = float(np.mean(
+            net_vals[sample_idx + FORWARD_WEEKS] > net_vals[sample_idx]) * 100.0)
         avg_12w_str = f"{avg_12w:+.2f}%"
         hit_12w_str = f"{hit_12w:.1f}%"
     else:
@@ -349,7 +373,11 @@ def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None,
         hit_12w_str = "—"
 
     chart_slice = df_m.tail(CHART_WEEKS)
-    flat_now = round(float(chart_slice["flat"].iloc[-1]), 1)
+    flat_now = round(float(np.mean(df_m["net"].values < 0) * 100.0), 1)
+    crowded_lvl = round(weak_percentile_of(
+        df_m["net"].values, np.quantile(df_m["net"].values, 0.90, method="inverted_cdf")), 1)
+    capitulation_lvl = round(weak_percentile_of(
+        df_m["net"].values, np.quantile(df_m["net"].values, 0.10, method="inverted_cdf")), 1)
 
     return {
         "id": meta["id"],
@@ -397,67 +425,21 @@ def compute_market_metrics(df_m, meta, method="pct", basis="net", lookback=None,
             "net": chart_slice["rank"].tolist(),
             "oi": [int(np.floor(x + 0.5)) for x in chart_slice["oi_pct"].tolist()],
             "levels": {
-                "crowded": 90,
+                "crowded": crowded_lvl,
                 "average": avg_rank,
-                "capitulation": 10,
+                "capitulation": capitulation_lvl,
                 "flat": flat_now,
             },
         },
     }
 
 
-def find_best_formula(disagg_df, tff_df, ref_path):
-    with open(ref_path, "r", encoding="utf-8") as f:
-        ref = json.load(f)
-
-    ref_date = None
-    ref_ranks = {}
-    for t in ref.get("tabs", []):
-        for g in t.get("groups", []):
-            for m in g.get("markets", []):
-                if m.get("chart", {}).get("dates"):
-                    ref_date = m["chart"]["dates"][-1]
-                ref_ranks[m["id"]] = float(m["range"]["now"])
-
-    candidates = [
-        ("pct", "net", None, "Empirical Percentile | Raw Net | All-Time (10y)"),
-        ("pct", "net", 520, "Empirical Percentile | Raw Net | 10-Year (520w)"),
-        ("pct", "net", 260, "Empirical Percentile | Raw Net | 5-Year (260w)"),
-        ("pct", "net", 156, "Empirical Percentile | Raw Net | 3-Year (156w)"),
-        ("pct", "crowd", None, "Empirical Percentile | Net/OI | All-Time (10y)"),
-        ("pct", "crowd", 260, "Empirical Percentile | Net/OI | 5-Year (260w)"),
-        ("minmax", "net", None, "Min-Max Range | Raw Net | All-Time (10y)"),
-        ("minmax", "net", 260, "Min-Max Range | Raw Net | 5-Year (260w)"),
-        ("minmax", "crowd", None, "Min-Max Range | Net/OI | All-Time (10y)"),
-    ]
-
-    print(f"\n=== Auto-Calibrating Against Reference ({ref_date}, {len(ref_ranks)} markets) ===")
-    best = None
-    for method, basis, lb, label in candidates:
-        errs = []
-        for tab_cfg in MARKETS_CONFIG:
-            src_df = disagg_df if tab_cfg["report"] == "disagg" else tff_df
-            for grp in tab_cfg["groups"]:
-                for m in grp["markets"]:
-                    if m["id"] not in ref_ranks:
-                        continue
-                    sub_df = src_df[src_df["code"] == m["code"].zfill(6)]
-                    res = compute_market_metrics(sub_df, m, method=method, basis=basis, lookback=lb, as_of_date=ref_date)
-                    if res:
-                        errs.append(abs(res["range"]["now"] - ref_ranks[m["id"]]))
-        mae = float(np.mean(errs)) if errs else 999.0
-        exact = sum(1 for e in errs if e <= 1.5)
-        print(f"MAE: {mae:5.2f} pts | Exact(±1.5): {exact:2d}/{len(errs)} | {label}")
-        if best is None or mae < best[0]:
-            best = (mae, method, basis, lb, label)
-
-    print(f"\n>>> WINNING FORMULA: {best[4]} (MAE = {best[0]:.2f} pts)\n")
-    return best[1], best[2], best[3], ref_date
-
 
 def main():
-    parser = argparse.ArgumentParser(description="Build Futures Positioning JSON from official CFTC data (calibrated v2)")
+    parser = argparse.ArgumentParser(description="Build Futures Positioning JSON from official CFTC data (calibrated v3, exact)")
     parser.add_argument("--refresh", action="store_true", help="Force re-download current year CFTC file")
+    parser.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
+                        help="Only use COT weeks up to this date (default: latest available)")
     args = parser.parse_args()
 
     cur_year = datetime.utcnow().year
@@ -466,8 +448,7 @@ def main():
     disagg_df = load_report_history("disagg", start_year, cur_year, force_refresh=args.refresh)
     tff_df = load_report_history("tff", start_year, cur_year, force_refresh=args.refresh)
 
-    # Calibrated winner (10 Dec 2026): EmpPct | Raw Net | All-Time. See header.
-    method, basis, lookback = METHOD, BASIS, LOOKBACK
+    # Exact formula (11 Dec 2026): weak static full-history percentile. See header.
 
     tabs_out, order_out, latest_dates = [], [], []
     for tab_cfg in MARKETS_CONFIG:
@@ -476,8 +457,8 @@ def main():
         for grp in tab_cfg["groups"]:
             mkts_out = []
             for m in grp["markets"]:
-                sub_df = src_df[src_df["code"] == m["code"].zfill(6)]
-                metrics = compute_market_metrics(sub_df, m, method=method, basis=basis, lookback=lookback)
+                sub_df = select_market_series(src_df, m)
+                metrics = compute_market_metrics(sub_df, m, as_of_date=args.as_of)
                 if metrics:
                     mkts_out.append(metrics)
                     order_out.append(m["id"])

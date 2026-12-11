@@ -12,34 +12,38 @@ Traders (COT)** reports. This is our own tool built from public data — it is
   `file://` (e.g. `python3 -m http.server 8000`).
 - `positioning_data.json` — computed data as of **01 Dec 2026**: 32 markets,
   104 weekly points each (Dec 2024 – 1 Dec 2026).
-- `build_positioning.py` — the solver (v2, calibrated 10 Dec 2026):
-  downloads CFTC Disaggregated / Traders in Financial Futures history
-  (back to 13 Jun 2006), computes rank (empirical percentile, mid-rank,
-  of raw net positions over **all available history**, expanding window),
-  crowd level (net / open interest), open interest percentile,
-  longs/shorts, and 12-week forward stats, and writes
-  `positioning_data.json`. Run: `python3 build_positioning.py --calibrate
-  admin_ajax.txt` (calibration file is RRT's published snapshot, used only
-  as an answer key for testing our formulas).
+- `build_positioning.py` — the builder (v3, exact formula solved
+  11 Dec 2026): downloads CFTC Disaggregated / Traders in Financial Futures
+  history (back to 13 Jun 2006) and computes rank as a **weak static
+  percentile of raw net positions against the full history**
+  (`100 × weeks with net ≤ net_t / total weeks`, same final reference set
+  for every chart week), with vendor series mapping (Nasdaq: E-mini before
+  2010-06-15 then NASDAQ-100 Consolidated as-is; Dow: DJIA Consolidated
+  only; Russell: post-2017 segment only; S&P 500: E-mini; Ether: full
+  history from 2021). Also computes crowd level (net / open interest),
+  open-interest percentile (same static percentile), longs/shorts, and
+  12-week stats. Run: `python3 build_positioning.py --as-of 2026-12-01`
+  (omit `--as-of` for the latest COT week).
 - `CALIBRATION_V2.md` — the full calibration write-up: 34 candidate
   formulas tested against RRT's shipped 104-week rank series.
 
-## Accuracy (honest, measured 10 Dec 2026, calibration v2)
+## Accuracy (measured 11 Dec 2026, calibration v3 — formula exact)
 
-- **Crowd level: matches RRT almost exactly** (e.g. Gold 26.39%) — this
-  proves CFTC COT is the raw source.
-- **Positioning rank: MAE 0.72 points on the latest ranks (29 of 32
-  markets within ±1.5; Gold 43/100 exact), MAE 1.82 over the full
-  104-week series (2,222 of 3,328 points within ±1.5).** The v1 error
-  (~6 points) was the truncated 10-year window — the 2006–2011 history
-  (including financial-crisis extremes) anchors the percentile.
-- **Not exact overall:** the residual is concentrated in Nasdaq (MAE
-  10.2 over the series) and Ether (6.4) — no candidate formula fixes
-  them, so this is likely a vendor/data difference for those two
-  markets, not a formula difference. No per-market override was applied.
-  The 12-week stats direction (high rank → negative average change,
-  low rank → positive) already matches RRT's own data.
-- Treat this as a working prototype, not a verified copy.
+Verified against RRT's published snapshot (32 markets, as of 01 Dec 2026,
+used only as an answer key for testing our formulas):
+
+- **Positioning rank: exact.** Unrounded MAE **0.022 points** on latest
+  ranks and **0.026** over the full 104-week series (**3,328/3,328 points
+  within ±1.5**). Rounded to RRT's 1 decimal, every latest rank is
+  identical (Nasdaq 23.4, Ether 64.9, Russell 58.8, Dow 30.7, Gold 43/100)
+  and 31 of 32 markets match on every chart week; the residual is RRT's
+  1-decimal rounding (worst market Dow, series MAE 0.06).
+- **Crowd level, longs/shorts, OI % and OI 4-week change: exact** (32/32;
+  OI chart series 3,322/3,328 exact as integers).
+- **12-week stats: near-exact but still approximate** — definition solved
+  (same-zone weeks; mean forward net change / OI, and % of weeks higher),
+  MAE 0.05 / 0.19 points, worst error 0.25 / 0.5. A small
+  sample-definition residual remains.
 
 ## Markets (32, verified live on tools.realretailtrading.com, 10 Dec 2026)
 
