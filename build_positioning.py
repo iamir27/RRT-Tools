@@ -342,7 +342,7 @@ def compute_market_metrics(df_m, meta, as_of_date=None):
 
     zone_key, zone_label = get_zone(latest["rank_raw"])
     avg_rank = round(weak_percentile_of(df_m["net"].values, df_m["net"].mean()), 1)
-    pill_left = round(float(np.clip(latest["rank"], 6, 94)), 1)
+    pill_left = round(float(np.clip(latest["rank"], 12, 88)), 1)
 
     # Longs vs Shorts share + relative % change in raw contract counts
     tot_now = latest["long"] + latest["short"]
