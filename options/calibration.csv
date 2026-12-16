@@ -1,0 +1,22 @@
+date,market,settlement,move,move_pct,top,bottom,vol_switch,distance,distance_pct,label,confidence,most_open_calls,most_open_puts,ready_pkt,expiry,built_from,session_ended,stale,source
+2026-12-08,gold,3784.8,63.2,1.67,3848,3722,3681,-103.8,-2.74,,,,,,,,,,ANALYSIS/browser 8 Dec
+2026-12-08,nasdaq,26491,508,1.92,26998,25983,26964,473,1.79,,,,,,,,,,ANALYSIS/browser 8 Dec
+2026-12-08,sp500,7231.2,85.3,1.18,7317,7146,7393,161.8,2.24,,,,,,,,,,ANALYSIS/browser 8 Dec
+2026-12-09,gold,3797.1,64.8,1.71,3862.0,3732.0,3689.0,-108.1,-2.85,Steady day,Lower,3800.0,3700.0,2:48 PM,Wednesday weekly,Tuesday,yes,,tools.realretailtrading-main1.com_0_74gy.har
+2026-12-09,nasdaq,26713.0,526.0,1.97,27239.0,26187.0,27023.0,310.0,1.16,Volatile day,High,28000.0,26000.0,4:05 PM,Wednesday weekly,Tuesday,no,,tools.realretailtrading-Nasdaq_options.com.har
+2026-12-09,sp500,7261.5,92.6,1.28,7354.0,7169.0,7386.0,124.5,1.71,Volatile day,High,7600.0,7000.0,4:04 PM,Wednesday weekly,Tuesday,yes,,tools.realretailtrading-ALL.com.har
+2026-12-10,gold,3801.8,109.9,2.89,3912.0,3692.0,3712.0,-89.8,-2.36,Steady day,Lower,3900.0,3700.0,4:13 PM,Thursday weekly,Wednesday,no,,tools.realretailtrading-ALL.com.har
+2026-12-10,nasdaq,26884.0,584.0,2.17,27468.0,26300.0,26968.0,84.0,0.31,Volatile day,High,28000.0,26000.0,4:10 PM,Thursday weekly,Wednesday,no,,tools.realretailtrading-ALL.com.har
+2026-12-10,sp500,7261.5,92.6,1.28,7354.0,7169.0,7386.0,124.5,1.71,Volatile day,High,7600.0,7000.0,4:04 PM,Thursday weekly,Tuesday,yes,yes (9 Dec map shown),tools.realretailtrading-ALL.com.har
+2026-12-11,gold,3745.8,67.4,1.8,3813.0,3678.0,3721.0,-24.8,-0.66,Steady day,Lower,3900.0,3600.0,2:48 PM,Friday weekly,Thursday,yes,,tools.realretailtrading-all.com-8644d10f.har
+2026-12-11,nasdaq,26015.0,540.0,2.08,26555.0,25475.0,26761.0,746.0,2.87,Volatile day,High,27000.0,25000.0,4:04 PM,Friday weekly,Thursday,yes,,tools.realretailtrading-all.com-8644d10f.har
+2026-12-11,sp500,7053.0,100.9,1.43,7154.0,6952.0,7297.0,244.0,3.46,Volatile day,High,7400.0,7000.0,4:03 PM,Friday weekly,Thursday,yes,,tools.realretailtrading-all.com-8644d10f.har
+2026-12-14,gold,3743.7,78.9,2.11,3823,3665,3710,-33.7,-0.9,Steady day,Lower,3800,3700,7:47 AM,Monday weekly,Friday,no,,tools.realretailtrading-alll.com.har
+2026-12-14,nasdaq,26322,591,2.24,26913,25732,26627,304,1.16,Volatile day,High,27000,26000,7:49 AM,Monday weekly,Friday,no,,tools.realretailtrading-alll.com.har
+2026-12-14,sp500,7068.8,114.2,1.61,7183,6955,7266,197.2,2.79,Volatile day,High,7400,7000,7:49 AM,Monday weekly,Friday,no,,tools.realretailtrading-alll.com.har
+2026-12-15,gold,3689.6,61.7,1.67,3751,3628,3706,16.4,0.44,Volatile day,Lower,3800,3600,2:46 PM,Tuesday weekly,Monday,no,,tools.realretailtrading-all.com-6d687e7d.har
+2026-12-15,sp500,7054.2,100.3,1.42,7155,6954,7298,243.8,3.46,Volatile day,High,7400,7000,4:17 PM,Tuesday weekly,Monday,no,,tools.realretailtrading-all.com-6d687e7d.har
+2026-12-15,nasdaq,25987,515,1.98,26503,25472,26598,611,2.35,Volatile day,High,27000,25000,4:18 PM,Tuesday weekly,Monday,no,,tools.realretailtrading-all.com-6d687e7d.har
+2026-12-16,gold,3738.1,58.5,1.56,3797,3680,3710,-28.1,-0.75,Steady day,Lower,3800,3700,2:46 PM,Wednesday weekly,Tuesday,no,,tools.realretailtrading-all.com-bebde73f.har
+2026-12-16,sp500,6959.8,104.3,1.5,7064,6855,7259,299.2,4.3,Volatile day,High,7000,6800,4:01 PM,Wednesday weekly,Tuesday,no,,tools.realretailtrading-all.com-bebde73f.har
+2026-12-16,nasdaq,25748,500,1.94,26248,25249,26428,680,2.64,Volatile day,High,27000,25000,4:02 PM,Wednesday weekly,Tuesday,no,,tools.realretailtrading-all.com-bebde73f.har
