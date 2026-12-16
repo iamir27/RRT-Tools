@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Options Key Levels — Today's Market Map</title>
+<meta name="description" content="Daily options key levels for Gold, S&P 500 and Nasdaq 100: typical move, range top/bottom and volatility switch." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{--bg:#F4F7F5;--card:#FFFFFF;--border:#D9E4DF;--border-strong:#B9CFC6;--text:#14302C;--muted:#56706B;--muted-2:#7A938C;--accent:#14302C;--accent-fg:#FFFFFF;--gold:#C98A1B;--green:#1E7A55;--red:#B4432F;--shadow:0 1px 2px rgba(20,48,44,.06),0 8px 24px rgba(20,48,44,.07)}
+  body.dark{--bg:#0E1C19;--card:#142723;--border:#28423C;--border-strong:#3A5A51;--text:#E8EFEC;--muted:#9EB5AE;--muted-2:#7E9A92;--accent:#4DB5AB;--accent-fg:#0E1C19;--gold:#D9A441;--green:#5BC49A;--red:#F08070;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}
+  *{box-sizing:border-box} body{margin:0;padding:20px 20px 40px;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',system-ui,sans-serif;line-height:1.45}
+  .wrap{max-width:1280px;margin:0 auto}.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .hdr{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:8px}
+  .hdr-brand{font-size:26px;font-weight:700;letter-spacing:-.02em}.hdr-brand span{display:block;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin-top:4px}
+  .upd{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--border);padding:7px 12px;border-radius:8px}
+  .theme-btn{cursor:pointer;background:var(--card);color:var(--text);border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-weight:600;font-size:12px;font-family:inherit}
+  .note{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:10px;padding:12px 16px;margin:10px 0 18px;font-size:13px;color:var(--muted);box-shadow:var(--shadow)}
+  .note strong{color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+  .mkt{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .label{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px}
+  .label.steady{color:var(--green)} .label.volatile{color:var(--red)}
+  .conf{font-size:13px;color:var(--muted)} .dealer{font-size:13px;margin:10px 0;color:var(--muted)}
+  .move{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;margin:12px 0 2px}
+  .settle{font-size:13px;color:var(--muted)}
+  /* range visual */
+  .range{position:relative;height:54px;margin:22px 6px 8px}
+  .track{position:absolute;left:0;right:0;top:24px;height:8px;border-radius:4px;background:var(--border)}
+  .band{position:absolute;top:24px;height:8px;border-radius:4px;background:var(--green);opacity:.55}
+  .tick{position:absolute;top:16px;width:2px;height:24px;background:var(--text)}
+  .tick.switch{background:var(--gold);width:3px}
+  .tick span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-family:'IBM Plex Mono',monospace;font-size:11px;white-space:nowrap;color:var(--muted)}
+  .tick b{position:absolute;top:28px;left:50%;transform:translateX(-50%);font-family:'IBM Plex Mono',monospace;font-size:12px;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+  td{padding:7px 0;border-top:1px solid var(--border)} td:last-child{text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:600}
+  .mood{margin-top:14px;font-size:13px;color:var(--muted)} .mood strong{color:var(--text)}
+  .foot{margin-top:18px;font-size:12px;color:var(--muted-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="hdr-brand">Options Key Levels<span>TODAY'S MARKET MAP · GOLD / S&amp;P 500 / NASDAQ 100</span></div>
+    <div><span class="upd" id="upd">loading…</span> <button class="theme-btn" onclick="document.body.classList.toggle('dark')">Dark / Light</button></div>
+  </div>
+  <div class="note" id="note"></div>
+  <div class="grid" id="grid"></div>
+  <p class="foot">These are futures prices. A CFD price can be a few points different, so use the distance from price, not the exact number. Educational information, not financial advice. Nothing on this map predicts direction — it tells you how much the market is likely to move.</p>
+</div>
+<script>
+const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
+fetch('options_data.json').then(r=>r.json()).then(d=>{
+  document.getElementById('upd').textContent=d.mapDateLabel+' · built from '+d.builtFrom+(d.sessionEnded?' · session ended':'');
+  document.getElementById('note').innerHTML='<strong>Calibration in progress.</strong> '+d.note;
+  document.getElementById('grid').innerHTML=d.markets.map(m=>{
+    const lo=Math.min(m.bottom,m.volSwitch),hi=Math.max(m.top,m.volSwitch),pad=(hi-lo)*0.12;
+    const X=v=>((v-(lo-pad))/((hi+pad)-(lo-pad))*100).toFixed(1)+'%';
+    const steady=m.label.startsWith('Steady');
+    return `<section class="card">
+      <div class="mkt">${m.name} · ready ${m.readyPkt} PKT · ${m.expiry}</div>
+      <div class="label ${steady?'steady':'volatile'}">${m.label}</div>
+      <div class="conf">${m.confidence} confidence for ${m.name}</div>
+      <p class="dealer">Options dealers are positioned in a way that tends to <strong>${m.dealer}</strong> moves today. ${steady?'Swings are usually smaller and price tends to stay inside the typical range.':'Expect bigger swings than usual, in both directions. This is not a sell signal.'}</p>
+      <div class="move">Typical move today ±${fmt(m.move)} ${m.unit} · ±${m.movePct.toFixed(2)}%</div>
+      <div class="settle">From the last settlement price (${fmt(m.settlement)}). Price usually closes inside this range, but intraday spikes past it are common.</div>
+      <div class="range">
+        <div class="track"></div>
+        <div class="band" style="left:${X(m.bottom)};width:calc(${X(m.top)} - ${X(m.bottom)})"></div>
+        <div class="tick" style="left:${X(m.bottom)}"><span>Bottom</span><b>${fmt(m.bottom)}</b></div>
+        <div class="tick" style="left:${X(m.settlement)}"><span>Settlement</span><b>${fmt(m.settlement)}</b></div>
+        <div class="tick" style="left:${X(m.top)}"><span>Top</span><b>${fmt(m.top)}</b></div>
+        <div class="tick switch" style="left:${X(m.volSwitch)}"><span>Vol switch</span><b>${fmt(m.volSwitch)}</b></div>
+      </div>
+      <table>
+        <tr><td>Top of typical range</td><td>${fmt(m.top)}</td></tr>
+        <tr><td>Last settlement</td><td>${fmt(m.settlement)}</td></tr>
+        <tr><td>Bottom of typical range</td><td>${fmt(m.bottom)}</td></tr>
+        <tr><td>Volatility switch (${m.switchDistance>0?'+':''}${fmt(m.switchDistance)}, ${m.switchDistancePct>0?'+':''}${m.switchDistancePct.toFixed(2)}%)</td><td>${fmt(m.volSwitch)}</td></tr>
+        <tr><td>Strike with most open calls</td><td>${fmt(m.mostOpenCalls)}</td></tr>
+        <tr><td>Strike with most open puts</td><td>${fmt(m.mostOpenPuts)}</td></tr>
+      </table>
+      ${m.mood?`<div class="mood"><strong>Market mood</strong> (background for the week, not a trade signal)<br>Volatility: ${m.mood.volatility}<br>Crash protection: ${m.mood.crashProtection}<br>Short-term stress: ${m.mood.shortTermStress}</div>`:''}
+    </section>`;
+  }).join('');
+}).catch(e=>{document.getElementById('note').textContent='Could not load options_data.json — serve over HTTP (file:// fetch is blocked).';});
+</script>
+</body>
+</html>
